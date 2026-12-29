@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Caçador de Clientes</title>
+<style>
+:root{--bg:#101522;--p:#182033;--l:#2b3650;--t:#e9edf7;--m:#95a0ba;--a:#ffb547;--ok:#5fd3a2;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-serif}
+.w{display:grid;grid-template-columns:190px 1fr;min-height:100vh}nav{border-right:1px solid var(--l);padding:16px}nav h1{font-size:17px;color:var(--a)}
+main{padding:20px;min-width:0}button,input,select,textarea,.b{font:inherit;color:var(--t);background:var(--p);border:1px solid var(--l);border-radius:8px;padding:8px 10px;text-decoration:none}
+button,.b{cursor:pointer;display:inline-block}.go{background:var(--a);color:#1b1405;border:0;font-weight:600}nav button{display:block;width:100%;text-align:left;margin:4px 0}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:14px}label{color:var(--m);font-size:13px}label>*{width:100%;display:block}
+.k{border-bottom:2px solid var(--l)}.k b{display:block;font-size:24px}
+.r{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--l);cursor:pointer}.s{font-size:22px;font-weight:700;color:var(--a);width:42px}.m{color:var(--m);font-size:13px}
+.bar{height:8px;background:var(--a);border-radius:4px}dialog{background:var(--bg);color:var(--t);border:1px solid var(--l);border-radius:12px;width:min(620px,94vw)}textarea{width:100%;height:130px}
+@media(max-width:700px){.w{display:block}nav{border:0;border-bottom:1px solid var(--l)}nav button{display:inline-block;width:auto}}
+@media print{nav,.no{display:none}.w{display:block}body{background:#fff;color:#000}}
+.box{max-width:560px}progress{width:100%;accent-color:var(--a)}.mk{margin:12px 0;border:1px solid var(--l);border-radius:10px;padding:12px;background:var(--p)}.ln{border:1px dashed var(--l);padding:6px;margin:6px 0}.fake{display:inline-block;background:#8ab4f8;color:#111;border-radius:4px;padding:4px 14px}.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--l);border-top-color:var(--a);border-radius:50%;animation:r 1s linear infinite}.ok{font-size:56px;color:var(--ok);animation:pop .6s}@keyframes r{to{transform:rotate(1turn)}}@keyframes pop{from{transform:scale(0)}}
+</style></head><body><div class="w">
+<nav><h1>Caçador de Clientes</h1><button data-v="h">Caçar</button><button data-v="l">Leads</button><button data-v="d">Painel</button><button data-v="a">Consumo da API</button><button data-v="k">Configurações da API</button></nav>
+<main id="v"></main></div><dialog id="dl"></dialog>
+<script>
+const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S={me:'Márcia',co:'jx.sites',L:{},H:[]};
+try{Object.assign(S,JSON.parse(localStorage.cac||'{}'))}catch{}
+const save=()=>{try{localStorage.cac=JSON.stringify(S)}catch{alert('Não consegui salvar neste navegador. Exporte o CSV.')}};
+const SITE={p:'Verificação pendente',n:'Sem site',y:'Site encontrado',x:'Site com problemas'},ST=['Novo','Contatado','Interessado','Cliente','Descartado'];
+const HI=/odonto|dent|clínic|clinic|estétic|estetic|imobil|constru|móve|move|oficina|academia/i;
+function score(e){let r=[],n=0,a=(p,t)=>{n+=p;r.push(`+${p} ${t}`)};
+ if(e.s=='n')a(30,'sem site (confirmado por você)');if(e.s=='p')a(20,'nenhum site próprio no Google, a confirmar');if(e.s=='x')a(20,'site com problemas');
+ if(e.rt>=4.5)a(15,'nota '+e.rt);else if(e.rt>=4)a(10,'nota '+e.rt);
+ if(e.q>=100)a(20,e.q+' avaliações');else if(e.q>=30)a(12,e.q+' avaliações');else if(e.q>=5)a(6,e.q+' avaliações');
+ if(e.op)a(10,'consta como em funcionamento');HI.test(e.seg+e.cat)?a(15,'segmento de serviço com maior valor'):a(8,'negócio local');
+ if(e.tel)a(5,'telefone disponível');if(e.soc)a(5,'usa rede social no lugar do site');
+ return{n,r,p:n>=80?'Alta':n>=60?'Média':'Baixa'}}
+function msg(e){return `Olá, tudo bem? Sou ${S.me}, da ${S.co}. Encontrei a ${e.nome} no Google${e.q?` (nota ${e.rt}, ${e.q} avaliações)`:''} e ${e.s=='x'?'notei pontos que podem melhorar no site de vocês':'não localizei um site oficial de vocês'}. Trabalho com sites para ${e.seg.toLowerCase()}, para quem pesquisa na região ver os serviços e pedir orçamento. Posso mostrar uma ideia de como ficaria?`}
+const wa=e=>{let d=(e.tel||'').replace(/\D/g,'').replace(/^0/,'');return d.length==11&&d[2]=='9'?'55'+d:''};
+const f=(id,t,v='',x='')=>`<label>${t}<input id="${id}" value="${E(v)}" ${x}></label>`;
+let view='h',F={};
+function render(v=view){view=v;let V=$('#v'),all=Object.values(S.L);
+if(v=='h'){V.innerHTML=`<h2>Caçar clientes</h2><div class="g">${f('seg','Segmento','Clínica odontológica')}${f('bai','Bairro ou região')}${f('cid','Cidade','Curitiba')}${f('uf','Estado','PR')}${f('pais','País','Brasil')}${f('qt','Quantidade (máx. 60)',20,'type="number" min="1" max="60"')}</div><button class="go" id="go">Buscar empresas</button><p id="st" class="m"></p><div id="res"></div><p class="m">${S.H.slice(-5).reverse().map(E).join('<br>')}</p>`;$('#go').onclick=hunt}
+if(v=='l'){V.innerHTML=`<h2>Leads</h2><div class="g no">${f('q','Nome, cidade ou segmento',F.q)}${sel('pr','Prioridade',['Alta','Média','Baixa'])}${sel('si','Site',Object.values(SITE))}${sel('cs','Contato',ST)}${f('mn','Pontuação mínima',F.mn,'type="number"')}${f('nt','Nota mínima',F.nt,'type="number" step="0.1"')}${f('av','Avaliações mínimas',F.av,'type="number"')}${sel('li','Lista',['★ Favoritos',...new Set(all.map(e=>e.lista).filter(Boolean))])}</div><p class="no"><button id="csv">Exportar CSV (Excel)</button> <button onclick="print()">Salvar PDF</button></p><div id="res"></div>`;
+ V.querySelectorAll('input,select').forEach(i=>i.oninput=()=>{F[i.id]=i.value;list($('#res'),filt())});$('#csv').onclick=csv;list($('#res'),filt())}
+if(v=='d'){let c=g=>all.filter(g).length,K=[['Empresas',c(e=>1)],...Object.entries(SITE).map(([k,t])=>[t,c(e=>e.s==k)]),...['Alta','Média','Baixa'].map(p=>['Prioridade '+p.toLowerCase(),c(e=>score(e).p==p)]),['Contatadas',c(e=>['Contatado','Interessado','Cliente'].includes(e.st))],['Interessadas',c(e=>e.st=='Interessado')],['Clientes',c(e=>e.st=='Cliente')]];
+ V.innerHTML=`<h2>Painel</h2><div class="g">${K.map(k=>`<div class="k"><b>${k[1]}</b>${k[0]}</div>`).join('')}</div><h3>Funil e prioridade</h3>${K.slice(5).map(k=>`<div class="m">${k[0]}: ${k[1]}<div class="bar" style="width:${k[1]/(all.length||1)*100}%"></div></div>`).join('')}`}}
+const sel=(id,t,o)=>`<label>${t}<select id="${id}"><option value="">Todos</option>${o.map(x=>`<option ${F[id]==x?'selected':''}>${E(x)}</option>`).join('')}</select></label>`;
+const filt=()=>Object.values(S.L).filter(e=>{let s=score(e);return(!F.q||(e.nome+e.end+e.seg).toLowerCase().includes(F.q.toLowerCase()))&&(!F.pr||s.p==F.pr)&&(!F.si||SITE[e.s]==F.si)&&(!F.cs||e.st==F.cs)&&(!F.mn||s.n>=+F.mn)&&(!F.nt||e.rt>=+F.nt)&&(!F.av||e.q>=+F.av)&&(!F.li||(F.li[0]=='★'?e.fav:e.lista==F.li))});
+function list(el,a){a.sort((x,y)=>score(y).n-score(x).n);el.innerHTML=a.map(e=>{let s=score(e);return`<div class="r" tabindex="0" data-id="${E(e.id)}"><span class="s">${s.n}</span><div>${e.fav?'★ ':''}<b>${E(e.nome)}</b><div class="m">${s.p} prioridade, ${SITE[e.s]}, ${e.st}<br>${E(e.end)}</div></div></div>`}).join('')||'<p class="m">Nenhuma empresa aqui. Faça uma busca ou ajuste os filtros.</p>'}
+let hunt=null;
+function open_(id){let e=S.L[id],s=score(e),d=$('#dl'),a=(u,t)=>/^https?:/.test(u)?`<a class="b" target="_blank" rel="noopener" href="${E(u)}">${t}</a> `:'',g='https://www.google.com/search?q=';
+d.innerHTML=`<h3>${E(e.nome)}</h3><p>${E(e.cat)}<br>${E(e.end)}<br>${E(e.tel)}<br>Nota ${e.rt||'sem'} (${e.q} avaliações)<br><span class="m">${E(e.hr)}</span></p>
+<p>${a(e.maps,'Maps')}${a(e.url,'Site')}${a(e.soc,'Rede social')}${a(g+encodeURIComponent(e.nome+' '+e.end+' site oficial'),'Procurar site')}${a(g+encodeURIComponent(e.nome+' instagram'),'Procurar Instagram')}</p>
+<p><b>${s.n}/100, prioridade ${s.p.toLowerCase()}</b><br>${s.r.join('<br>')}<br><span class="m">Não avaliados: atividade no Instagram e investimento em anúncios.</span></p>
+<p><b>Oportunidade:</b> página própria com serviços, localização e botão de orçamento.<br><b>Argumento:</b> ${e.q>=30?'a reputação no Google já existe; o site ajuda a transformar essa confiança em contato.':'o site apresenta o negócio a quem ainda não o conhece.'}<br><b>Abordagem:</b> ofereça uma prévia antes de falar em preço.</p>
+<div class="g">${sel2('s','Situação do site',SITE,e.s)}${sel2('ct','Contato',Object.fromEntries(ST.map(x=>[x,x])),e.st)}${f('lista','Lista',e.lista||'')}${f('ig','Instagram',e.ig||'')}</div>
+<label><input type="checkbox" id="fav" style="display:inline;width:auto" ${e.fav?'checked':''}> Favorita</label><textarea id="tx">${E(msg(e))}</textarea>
+<p><button id="cp">Copiar (Instagram)</button> ${wa(e)?'<button id="w">Abrir no WhatsApp</button> ':''}<button id="em">Abrir e-mail</button> <button class="go" id="ok">Salvar e fechar</button></p>`;
+d.showModal();$('#cp').onclick=()=>navigator.clipboard.writeText($('#tx').value).then(()=>$('#cp').textContent='Copiado',()=>$('#tx').select());
+if($('#w'))$('#w').onclick=()=>window.open(`https://wa.me/${wa(e)}?text=${encodeURIComponent($('#tx').value)}`);
+$('#em').onclick=()=>location.href=`mailto:?subject=${encodeURIComponent('Um site para a '+e.nome)}&body=${encodeURIComponent($('#tx').value)}`;
+$('#ok').onclick=()=>{let ns=$('#s').value;if(ns!=e.s){e.s=ns;e.ok=1}e.st=$('#ct').value;e.lista=$('#lista').value.trim();e.ig=$('#ig').value.trim();e.fav=$('#fav').checked;save();d.close();view=='h'?($('#res').querySelector(`[data-id="${CSS.escape(id)}"] .s`).textContent=score(e).n):render()}}
+const sel2=(id,t,o,v)=>`<label>${t}<select id="${id}">${Object.entries(o).map(([k,x])=>`<option value="${k}" ${k==v?'selected':''}>${x}</option>`).join('')}</select></label>`;
+function csv(){let c=x=>{x=String(x??'');if(/^[=+\-@]/.test(x))x="'"+x;return'"'+x.replace(/"/g,'""')+'"'},rows=[['Nome','Categoria','Endereço','Telefone','Instagram','Rede social','Site','Situação','Nota','Avaliações','Horário','Maps','Pontos','Prioridade','Motivos','Contato','Lista'],...filt().map(e=>{let s=score(e);return[e.nome,e.cat,e.end,e.tel,e.ig,e.soc,e.url,SITE[e.s],e.rt,e.q,e.hr,e.maps,s.n,s.p,s.r.join(' | '),e.st,e.lista]})];
+let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(c).join(';')).join('\n')],{type:'text/csv'}));a.download='leads.csv';a.click()}
+document.onclick=ev=>{let v=ev.target.closest('[data-v]'),r=ev.target.closest('[data-id]');if(v)render(v.dataset.v);if(r)open_(r.dataset.id)};
+document.onkeydown=ev=>{if(ev.key=='Enter'&&ev.target.dataset.id)open_(ev.target.dataset.id)};
+render();
+</script><script>
+// Lista oficial conferida em 29/12/2026: developers.google.com/maps/billing-and-pricing/pricing (USD por 1.000, por faixa mensal)
+const SKU={name:'Places API Text Search Enterprise',id:'E967-44BC-B44D',free:1000,tiers:[[100000,35],[500000,28],[1e6,21],[5e6,10.5],[Infinity,2.63]]};
+const FIELDS=['nextPageToken',...'id,displayName,primaryTypeDisplayName,formattedAddress,nationalPhoneNumber,rating,userRatingCount,websiteUri,googleMapsUri,businessStatus,regularOpeningHours'.split(',').map(f=>'places.'+f)].join(',');
+const usd=n=>n<=SKU.free?0:SKU.tiers.find(t=>n<=t[0])[1]/1000;
+const day=(d,tz)=>new Date(d).toLocaleDateString('sv-SE',{timeZone:tz});
+const month=d=>day(d,'America/Los_Angeles').slice(0,7); // o Google fecha o mês no horário do Pacífico
+const fail=(code,msg,extra)=>Object.assign(Error(msg),{code,extra});
+
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const api=(()=>{
+ const DB='cacadorApi',KEY='cacadorApiKey',fetchFn=(...a)=>fetch(...a),env={};
+ let db;
+ const load=()=>{db=JSON.parse(localStorage.getItem(DB)||'null')||{cfg:{budget:0,rate:0,tax:0,external:0},calls:[],searches:[],cache:{},invoices:{}};if(!(db.cfg.rate>0))db.cfg.rate=5.68};
+ const save=()=>{try{localStorage.setItem(DB,JSON.stringify(db))}catch{db.cache={};localStorage.setItem(DB,JSON.stringify(db))}};
+ const getKey=()=>{const k=localStorage.getItem(KEY);if(!k)throw fail(400,'Cadastre a chave em Configurações da API.');return k};
+ const setKey=k=>k?localStorage.setItem(KEY,k):localStorage.removeItem(KEY);
+ const monthCalls=()=>db.calls.filter(c=>c.month===month(Date.now()));
+ const spent=()=>monthCalls().reduce((s,c)=>s+c.brl,0);
+ const billable=()=>monthCalls().filter(c=>c.sku===SKU.id&&c.status!=='erro').length+db.cfg.external;
+ const brl=u=>u*db.cfg.rate*(1+db.cfg.tax/100);
+ const cost=n=>{let s=0,b=billable();for(let i=1;i<=n;i++)s+=brl(usd(b+i));return s};
+ const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+ const plan=p=>{
+  const seg=String(p.seg||'').trim(),qt=Math.min(Math.max(+p.qt||20,1),200);
+  if(!seg||!p.cid)throw fail(400,'Informe segmento e cidade.');
+  const areas=String(p.bai||'').split(',').map(x=>x.trim()).filter(Boolean);if(!areas.length)areas.push('');
+  const queries=areas.map(a=>`${seg} em ${[a,p.cid,p.uf,p.pais].filter(Boolean).join(', ')}`);
+  const key=JSON.stringify([queries.map(norm),qt]),hit=db.cache[key],cached=!p.refresh&&hit&&Date.now()-hit.at<30*864e5?hit:null;
+  const max=cached?0:queries.length*3,min=cached?0:Math.min(Math.ceil(qt/20),max);
+  return{seg,cid:String(p.cid).trim(),qt,queries,key,cached,min,max,costMin:cost(min),costMax:cost(max),maxLeads:Math.min(qt,queries.length*60)}};
+ const estimate=p=>{const {key,cached,queries,...e}=plan(p);return{...e,cached:!!cached,sku:SKU.name,fields:FIELDS,available:db.cfg.budget-spent()}};
+ // Verificação e reserva são síncronas (sem await entre elas): buscas simultâneas não furam o orçamento. Rode só UMA instância.
+ function reserve(searchId,override){
+  const n=billable()+1,value=brl(usd(n)),total=spent();
+  if(value>0&&!override&&total+value>db.cfg.budget+1e-9)throw fail(402,'Orçamento mensal atingido. Aumente o limite ou autorize continuar.');
+  const c={id:uid(),searchId,at:new Date().toISOString(),month:month(Date.now()),endpoint:'places:searchText',qty:1,fields:FIELDS,sku:SKU.id,usd:usd(n),rate:db.cfg.rate,tax:db.cfg.tax,brl:value,free:usd(n)===0,override:!!override,status:'reservada'};
+  db.calls.push(c);save();return c}
+ async function google(key,mask,body){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),20000);
+  try{return await fetchFn('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':mask},body:JSON.stringify(body),signal:ac.signal})}
+  finally{clearTimeout(t)}}
+ const running=new Set();
+ async function search(p){
+  if(!(db.cfg.rate>0))throw fail(400,'Informe a cotação do dólar em Configurações da API.');
+  const pl=plan(p),log={id:uid(),at:new Date().toISOString(),city:pl.cid,seg:pl.seg,qt:pl.qt,found:0,requests:0,brl:0,ids:[],status:'em andamento'};
+  if(pl.cached){Object.assign(log,{found:pl.cached.places.length,ids:pl.cached.places.map(x=>x.id),status:'cache'});db.searches.push(log);save();return{places:pl.cached.places,search:log}}
+  if(running.has(pl.key))throw fail(409,'Essa mesma busca já está em andamento.');
+  const key=getKey(),got=new Map();running.add(pl.key);db.searches.push(log);
+  try{
+   for(const textQuery of pl.queries){let pageToken,pages=0;
+    do{if(got.size>=pl.qt)break;
+     const c=reserve(log.id,p.override);log.requests++;log.brl+=c.brl;let r,j;
+     try{r=await google(key,FIELDS,{textQuery,languageCode:'pt-BR',pageSize:20,pageToken});j=await r.json()}
+     catch{c.status='incerta';throw fail(502,'Sem resposta do Google; o custo foi mantido por segurança.')}
+     if(!r.ok){log.brl-=c.brl;Object.assign(c,{status:'erro',brl:0,usd:0,http:r.status});throw fail(502,String(j.error?.message||r.status).replaceAll(key,'***'))}
+     c.status='ok';c.results=(j.places||[]).length;
+     for(const x of j.places||[])if(got.size<pl.qt)got.set(x.id,x);
+     pageToken=j.nextPageToken;pages++;save()}while(pageToken&&pages<3)}
+   log.status='concluída';db.cache[pl.key]={at:Date.now(),places:[...got.values()]};
+  }catch(e){log.status=e.code===402?'bloqueada':'falhou';if(!got.size)throw e;log.warning=e.message}
+  finally{log.found=got.size;log.ids=[...got.keys()];running.delete(pl.key);save()}
+  return{places:[...got.values()],search:log}}
+ async function test(){ // só IDs: SKU gratuito
+  const key=getKey(),r=await google(key,'places.id',{textQuery:'padaria em Curitiba',pageSize:1}),j=await r.json();
+  db.calls.push({id:uid(),at:new Date().toISOString(),month:month(Date.now()),endpoint:'places:searchText (teste)',qty:1,fields:'places.id',sku:'635D-A9DD-C520',usd:0,brl:0,free:true,status:r.ok?'ok':'erro'});save();
+  if(r.ok)return{ok:true,msg:'Conexão funcionando: chave aceita e Places API (New) respondendo.'};
+  const m=String(j.error?.message||r.status).replaceAll(key,'***'),all=JSON.stringify(j);
+  return{ok:false,msg:(/BILLING/i.test(all)?'Faturamento não habilitado. ':/SERVICE_DISABLED|has not been used|is disabled/i.test(all)?'Places API (New) não ativada. ':'Falha na conexão. ')+m}}
+ const state=()=>{const now=Date.now(),today=day(now,'America/Sao_Paulo');return{cfg:db.cfg,hasKey:!!localStorage.getItem(KEY),spent:spent(),total:db.calls.length,today:db.calls.filter(c=>day(c.at,'America/Sao_Paulo')===today).length,month:monthCalls().length,freeLeft:Math.max(SKU.free-billable(),0),calls:db.calls.slice(-100),searches:db.searches,monthKey:month(now),invoice:db.invoices[month(now)]??null}};
+ const num=v=>{const n=+v;if(!(n>=0)||!isFinite(n))throw fail(400,'Valor inválido.');return n};
+ const routes={estimate,search,test,
+  config:b=>{for(const k of['budget','rate','tax','external'])if(k in b)db.cfg[k]=num(b[k]);save();return state()},
+  key:b=>{setKey(String(b.key||'').trim());return state()},
+  invoice:b=>{db.invoices[month(Date.now())]=num(b.brl);save();return state()}};
+
+ const run=async(n,b)=>{load();return n==='state'?state():routes[n](b||{})};
+ // uma operação de escrita por vez, mesmo com várias abas abertas
+ return (n,b)=>navigator.locks&&!['state','estimate'].includes(n)?navigator.locks.request(DB,()=>run(n,b)):run(n,b);
+})();
+let C=null;
+const R=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const load=async()=>C=await api('state');
+if(S.key){api('key',{key:S.key}).then(()=>{delete S.key;save()})}
+const cards=a=>`<div class="g">${a.map(([t,v])=>`<div class="k"><b>${v}</b>${t}</div>`).join('')}</div>`;
+const table=(h,rows)=>`<div style="overflow-x:auto"><table style="width:100%;font-size:13px;text-align:left;white-space:nowrap"><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td style="padding:6px 8px 6px 0">${E(x)}</td>`).join('')}</tr>`).join('')||`<tr><td>Nada registrado ainda.</td></tr>`}</table></div>`;
+const bars=(title,a,fmt=x=>x)=>{const m=Math.max(...a.map(x=>x[1]),1);return`<h3>${title}</h3>${a.map(([t,v])=>`<div class="m" title="${E(t)}: ${fmt(v)}">${E(t)}: ${fmt(v)}<div class="bar" style="width:${v/m*100}%"></div></div>`).join('')||'<p class="m">Sem dados.</p>'}`};
+const pct=()=>C.cfg.budget?C.spent/C.cfg.budget*100:0;
+const alerta=()=>{const p=pct(),n=[100,90,75,50].find(x=>p>=x);return n?`<p role="alert" style="border:1px solid var(--a);border-radius:8px;padding:10px">${n==100?'100% do orçamento: novas chamadas pagas estão bloqueadas.':`Atenção: o consumo passou de ${n}% do orçamento.`}</p>`:''};
+const baseRender=render;
+render=function(v=view){
+ if(!['a','k'].includes(v)){baseRender(v);return}
+ view=v;$('#v').innerHTML='<p class="m">Carregando…</p>';
+ load().then(()=>view==v&&(v=='a'?painel():config())).catch(e=>$('#v').textContent=e.message)};
+let H={};
+function painel(){
+ const ok=C.searches,ids=new Set(ok.flatMap(s=>s.ids)),leads=[...ids].map(i=>S.L[i]).filter(Boolean),total=ok.reduce((s,x)=>s+x.brl,0),monthS=ok.filter(s=>s.at.slice(0,7)==C.monthKey),paid=ok.filter(s=>s.status!='cache');
+ const seen=new Set(),by={city:{},seg:{}};let noSite=0;
+ for(const s of ok)for(const i of s.ids){const e=S.L[i];if(seen.has(i)||!e)continue;seen.add(i);if(e.s=='p'||e.s=='n'){noSite++;for(const k in by)by[k][s[k]]=(by[k][s[k]]||0)+1}}
+ const rank=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,6);
+ $('#v').innerHTML=`<h2>Consumo da API</h2>${alerta()}
+ ${cards([['Requisições no total',C.total],['Hoje',C.today],['Neste mês',C.month],['Custo estimado do mês',R(C.spent)],['Custo médio por pesquisa',R(paid.length?total/paid.length:0)],['Empresas encontradas',ids.size],['Custo médio por lead',R(ids.size?total/ids.size:0)],['Orçamento mensal',R(C.cfg.budget)],['Saldo',R(Math.max(C.cfg.budget-C.spent,0))],['Orçamento usado',pct().toFixed(0)+'%'],['Chamadas grátis restantes',C.freeLeft]])}
+ <progress max="100" value="${Math.min(pct(),100)}" style="width:100%;accent-color:var(--a)"></progress>
+ <p class="m">Valores estimados, não são a fatura do Google. ${C.invoice==null?'':`Cobrado informado neste mês: ${R(C.invoice)} (diferença ${R(C.invoice-C.spent)}).`}</p>
+ <div class="g">${f('inv','Valor cobrado no Google Cloud neste mês (R$)',C.invoice??'','type="number" min="0" step="0.01"')}<button id="si">Salvar valor cobrado</button></div>
+ <h3>Eficiência</h3>${cards([['Sem site próprio (inclui a confirmar)',noSite],['Alta prioridade',leads.filter(e=>score(e).p=='Alta').length],['Gasto estimado total',R(total)]])}
+ ${bars('Cidades com mais leads sem site',rank(by.city))}${bars('Segmentos com mais leads sem site',rank(by.seg))}${bars('Custo por pesquisa (últimas 8)',ok.slice(-8).map(s=>[s.seg+', '+s.city,s.brl]),R)}
+ <h3>Histórico de pesquisas (${monthS.length} neste mês)</h3><div class="g">${f('de','De',H.de,'type="date"')}${f('ate','Até',H.ate,'type="date"')}${f('hc','Cidade',H.hc)}${f('hs','Segmento',H.hs)}</div><div id="hist"></div>
+ <h3>Últimas chamadas à API</h3>${table(['Data e hora','Endpoint','Qtd.','SKU','Cobrança','Estimado','Resultado','Campos'],C.calls.slice().reverse().map(c=>[new Date(c.at).toLocaleString('pt-BR'),c.endpoint,c.qty,c.sku,c.free?'grátis':'paga (estimada)',R(c.brl),c.status,c.fields]))}`;
+ const hist=()=>{const has=(a,b)=>a.toLowerCase().includes((b||'').toLowerCase()),d=s=>new Date(s.at).toLocaleDateString('sv-SE');$('#hist').innerHTML=table(['Data e hora','Cidade','Segmento','Pedidas','Encontradas','Requisições','Custo est.','Status'],ok.filter(s=>(!H.de||d(s)>=H.de)&&(!H.ate||d(s)<=H.ate)&&has(s.city,H.hc)&&has(s.seg,H.hs)).reverse().map(s=>[new Date(s.at).toLocaleString('pt-BR'),s.city,s.seg,s.qt,s.found,s.requests,R(s.brl),s.status]))};
+ for(const i of['de','ate','hc','hs'])$('#'+i).oninput=e=>{H[i]=e.target.value;hist()};hist();
+ $('#si').onclick=()=>api('invoice',{brl:$('#inv').value}).then(()=>render('a'),e=>alert(e.message))}
+function config(){
+ $('#v').innerHTML=`<h2>Configurações da API</h2><p class="m">${C.hasKey?'Chave salva neste navegador.':'Nenhuma chave cadastrada.'}</p>
+ <div class="g">${f('key','Nova chave (substitui a atual)','','type="password" autocomplete="off"')}${f('budget','Orçamento mensal (R$)',C.cfg.budget,'inputmode="decimal"')}${f('rate','Cotação do dólar (R$; 5,68 em 29/12/2026)',C.cfg.rate||'','inputmode="decimal"')}${f('tax','Impostos sobre a fatura (%)',C.cfg.tax,'inputmode="decimal"')}${f('external','Chamadas Enterprise feitas fora daqui neste mês',C.cfg.external,'type="number" min="0"')}${f('me','Seu nome',S.me)}${f('co','Sua empresa',S.co)}</div>
+ <button class="go" id="sv">Salvar</button> <button id="tk">Testar conexão</button> <button id="rm">Desconectar API</button> <button id="wz">Abrir assistente</button><p id="msg" class="m" role="status"></p>`;
+ const say=t=>$('#msg').textContent=t,run=fn=>()=>fn().catch(e=>say(e.message));
+ $('#sv').onclick=run(async()=>{S.me=$('#me').value;S.co=$('#co').value;save();const b={};for(const k of['budget','rate','tax','external'])b[k]=$('#'+k).value.trim().replace(',','.')||0;await api('config',b);if($('#key').value)await connect($('#key').value.trim());$('#key').value='';say('Configurações salvas.')});
+ $('#wz').onclick=()=>wizard(ME.step);
+ $('#tk').onclick=run(async()=>{say('Testando…');say((await api('test',{})).msg)});
+ $('#rm').onclick=run(async()=>{if(confirm('Remover a chave salva?')){await api('key',{key:''});render('k')}})}
+hunt=async function(){
+ const p={};for(const i of['seg','bai','cid','uf','pais','qt'])p[i]=$('#'+i).value.trim();
+ const st=$('#st'),btn=$('#go'),d=$('#dl');btn.disabled=true;
+ try{
+  const [e]=await Promise.all([api('estimate',p),load()]),over=e.costMax>0&&C.spent+e.costMax>C.cfg.budget;
+  d.innerHTML=`<h3>Confirmar pesquisa</h3><p>${e.cached?'Resultado já em cache: nenhuma chamada nova e custo zero.':`Requisições: de ${e.min} a ${e.max}<br>Serviço: ${e.sku}<br>Custo estimado: ${R(e.costMin)}; teto ${R(e.costMax)}`}<br>Orçamento disponível: ${R(Math.max(e.available,0))}<br>Leads: até ${e.maxLeads} (o Google pode retornar menos)</p>
+  <p class="m">Cada consulta traz no máximo 60 empresas. Para pedir mais, separe vários bairros por vírgula.</p>
+  ${over?'<label><input type="checkbox" id="ov" style="display:inline;width:auto"> Autorizo ultrapassar o orçamento nesta pesquisa</label>':''}<p><button class="go" id="yes">Confirmar pesquisa</button> <button id="no">Cancelar pesquisa</button></p>`;
+  d.showModal();
+  const yes=await new Promise(res=>{$('#yes').onclick=()=>{p.override=!!$('#ov')?.checked;d.close();res(true)};$('#no').onclick=()=>d.close();d.addEventListener('close',()=>res(false),{once:true})});
+  if(!yes)return;
+  st.textContent='Buscando…';
+  const {places,search}=await api('search',p);
+  const out=places.map(x=>{const u=x.websiteUri||'',soc=/instagram\.|facebook\.|wa\.me|whatsapp\.|linktr\.ee|ifood\./i.test(u),old=S.L[x.id]||{st:'Novo'};
+   return S.L[x.id]={...old,id:x.id,seg:p.seg,nome:x.displayName?.text||'',cat:x.primaryTypeDisplayName?.text||'',end:x.formattedAddress||'',tel:x.nationalPhoneNumber||'',rt:x.rating||0,q:x.userRatingCount||0,soc:soc?u:'',url:soc?'':u,maps:x.googleMapsUri||'',op:x.businessStatus=='OPERATIONAL',hr:(x.regularOpeningHours?.weekdayDescriptions||[]).join('; '),s:old.ok?old.s:u&&!soc?(u.startsWith('http:')?'x':'y'):'p'}});
+  save();await load();
+  const top=out.filter(x=>x.s!='y'&&x.op).sort((a,b)=>score(b).n-score(a).n).slice(0,20);
+  st.textContent=`${out.length} encontradas, custo estimado ${R(search.brl)}. ${search.warning||''} Abaixo, as ${top.length} melhores oportunidades.`;list($('#res'),top);
+ }catch(e){st.textContent='A busca não foi concluída: '+e.message}
+ finally{btn.disabled=false}};
+</script><script>
+let ME={step:S.step||0,project:S.project||'',connectedAt:S.connectedAt},step=0;
+let bloqueado=false;
+document.addEventListener('securitypolicyviolation',e=>{if(String(e.blockedURI).includes('googleapis'))bloqueado=true});
+async function motivo(e){await new Promise(r=>setTimeout(r,100));
+ if(bloqueado)return'Este visualizador bloqueia a conexão com o Google. Publique o arquivo em um endereço https e abra no Safari ou Chrome.';
+ if(!navigator.onLine)return'O aparelho está sem internet.';
+ if(e.name==='AbortError')return'O Google não respondeu em 20 segundos. Tente de novo.';
+ return`A conexão foi interrompida antes da resposta do Google. Abra o app por um endereço https no Safari ou Chrome, sem bloqueador de anúncios. Detalhe técnico: ${e.name}: ${e.message} (aberto em ${location.protocol})`}
+async function connect(key){
+ if(!/^[\w-]{30,100}$/.test(key))throw Error('Isso não parece uma chave do Google. Confira se copiou inteira.');
+ const old=localStorage.getItem('cacadorApiKey');await api('key',{key});let r;
+ try{r=await api('test',{})}catch(e){r={ok:false,msg:await motivo(e)}}
+ if(!r.ok){await api('key',{key:old||''});throw Error(r.msg)}
+ ME.connectedAt=S.connectedAt=new Date().toISOString();save()}
+const L='https://console.cloud.google.com/';
+const mock=(bar,lines,btn)=>`<figure class="mk" aria-label="Ilustração da tela do Google Cloud"><div class="m">Google Cloud › ${bar}</div>${lines.map(x=>`<div class="ln">${x}</div>`).join('')}<span class="fake">${btn}</span><figcaption class="m">Ilustração. A tela real pode mudar.</figcaption></figure>`;
+const STEPS=[
+ ['Projeto e faturamento','Aqui o Google pede endereço e cartão. Esses dados vão direto para o Google, não para esta plataforma.','ABRIR FATURAMENTO DO GOOGLE','billing',['Entre com sua conta Google.','Crie a conta de faturamento (se pedir, crie também um projeto).','Recomendado: crie um alerta de orçamento. Ele avisa, mas não bloqueia cobranças.'],'','Pronto, próximo'],
+ ['Ativar e copiar a chave','Ative o serviço de busca e crie sua chave.','1. ATIVAR PLACES API','apis/library/places.googleapis.com',['Toque em Ativar.','Depois abra <a style="color:var(--a)" target="_blank" rel="noopener" href="https://console.cloud.google.com/google/maps-apis/credentials">Chaves e credenciais</a>.','Toque em Criar credenciais e em Chave de API.','Em Restrições de API, marque só Places API (New). Deixe a restrição de aplicativo em Nenhum.','Copie a chave e não compartilhe.'],'','Já copiei a chave']];
+function welcome(){$('#v').innerHTML=`<div class="box"><h2>Conecte sua Google Places API.</h2>
+<div class="mk"><h3>Testar sem cartão</h3><p>Chave de demonstração do Google: sem cartão e sem cobrança, com limite diário. É só para teste, não para uso comercial contínuo.</p><ol><li>Toque no botão, entre com sua conta Google e aceite os termos.</li><li>Copie a chave que aparecer.</li></ol><p><a class="b go" target="_blank" rel="noopener" href="https://console.cloud.google.com/google/maps-hosted/tos">PEGAR CHAVE GRÁTIS</a> <button id="demo">Colar minha chave</button></p></div>
+<div class="mk"><h3>Uso real</h3><p>Para trabalhar de verdade, o Google exige faturamento com cartão.</p><button id="start">Configurar em 3 etapas</button></div><p class="m">A chave fica salva somente neste navegador.</p></div>`;$('#start').onclick=()=>wizard(0);$('#demo').onclick=()=>wizard(STEPS.length)}
+function wizard(n){view='w';n=Math.min(n,STEPS.length);step=n;const s=STEPS[n];S.step=n;S.project=ME.project;save();
+ const head=`<div class="box"><p class="m">Etapa ${n+1} de ${STEPS.length+1}</p><progress max="${STEPS.length+1}" value="${n+1}"></progress>`,back=n?'<button id="bk">Voltar</button> ':'';
+ if(s){$('#v').innerHTML=`${head}<h2>${s[0]}</h2><p>${s[1]}</p><p><a class="b go" target="_blank" rel="noopener" href="${L+s[3]}">${s[2]}</a></p><ol>${s[4].map(x=>`<li>${x}</li>`).join('')}</ol>${s[5]}<p>${back}<button class="go" id="nx">${s[6]}</button></p></div>`;
+  $('#nx').onclick=()=>{if($('#pj'))ME.project=$('#pj').value.trim();wizard(n+1)}}
+ else{$('#v').innerHTML=`${head}<h2>Conectar API</h2>${f('gk','COLE SUA GOOGLE PLACES API KEY','','type="password" autocomplete="off" spellcheck="false"')}<p><button id="eye">Mostrar</button> ${back}<button class="go" id="con">CONECTAR API</button></p><p id="msg" role="alert"></p></div>`;
+  $('#eye').onclick=()=>{const i=$('#gk'),h=i.type=='password';i.type=h?'text':'password';$('#eye').textContent=h?'Ocultar':'Mostrar'};
+  $('#con').onclick=async()=>{const b=$('#con'),m=$('#msg');b.disabled=true;m.innerHTML='<span class="spin"></span> Testando com o Google…';
+   try{await connect($('#gk').value.trim());success()}catch(e){m.textContent=e.message;b.disabled=false}}}
+ if(n)$('#bk').onclick=()=>wizard(n-1)}
+function success(){view='w';$('#v').innerHTML=`<div class="box"><div class="ok">✓</div><h2>Google Places conectado com sucesso!</h2><p>Sua plataforma está pronta para encontrar empresas e identificar novas oportunidades comerciais.</p><p>Status: <b>Conectado</b><br>Data: ${new Date(ME.connectedAt).toLocaleString('pt-BR')}<br>Projeto: ${E(ME.project||'não informado')}</p><button class="go" id="run">COMEÇAR A PROSPECTAR</button></div>`;$('#run').onclick=()=>render('h')}
+const appRender=render;
+render=function(v=view){if(v=='w')v='h';if(v=='h'&&!localStorage.getItem('cacadorApiKey')){view='h';return welcome()}appRender(v)};
+render(view);
+</script></body></html>
